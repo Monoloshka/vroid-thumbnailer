@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-vroid-project">
+    <sub-class-of type="application/zip"/>
+    <comment>VRoid Studio project</comment>
+    <comment xml:lang="ru">Проект VRoid Studio</comment>
+    <generic-icon name="x-office-drawing"/>
+    <glob pattern="*.vroid"/>
+  </mime-type>
+  <mime-type type="application/x-vroid-custom-item">
+    <sub-class-of type="application/zip"/>
+    <comment>VRoid Studio custom item</comment>
+    <comment xml:lang="ru">Пользовательский предмет VRoid Studio</comment>
+    <generic-icon name="x-office-drawing"/>
+    <glob pattern="*.vroidcustomitem"/>
+  </mime-type>
+  <mime-type type="application/x-vroid-xwear">
+    <sub-class-of type="application/zip"/>
+    <comment>XWear clothing item</comment>
+    <comment xml:lang="ru">Предмет одежды XWear</comment>
+    <generic-icon name="x-office-drawing"/>
+    <glob pattern="*.xwear"/>
+  </mime-type>
+  <mime-type type="application/x-vroid-xavatar">
+    <sub-class-of type="application/zip"/>
+    <comment>XAvatar avatar</comment>
+    <comment xml:lang="ru">Аватар XAvatar</comment>
+    <generic-icon name="x-office-drawing"/>
+    <glob pattern="*.xavatar"/>
+  </mime-type>
+  <!-- *.vrm is also claimed by model/vrml with the same weight; the glTF magic
+       tells a VRM avatar apart from a "#VRML" text file. The priority stays
+       below model/gltf-binary so a .glb without extension is not called VRM. -->
+  <mime-type type="model/x-vrm">
+    <sub-class-of type="model/gltf-binary"/>
+    <comment>VRM avatar</comment>
+    <comment xml:lang="ru">Аватар VRM</comment>
+    <generic-icon name="x-office-drawing"/>
+    <magic priority="40">
+      <match type="string" value="glTF" offset="0"/>
+    </magic>
+    <glob pattern="*.vrm"/>
+  </mime-type>
+</mime-info>
