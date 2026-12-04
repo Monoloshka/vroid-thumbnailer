@@ -17,9 +17,9 @@ Description: file manager thumbnails for VRoid and VRM files
  Shows previews in Nemo, Nautilus, Caja, Thunar and other file managers
  that use freedesktop thumbnailers for:
   * .vroid and .vroidcustomitem - the thumbnail stored in the file
-  * .vrm - the VRM meta thumbnail (VRM 0.x and 1.0)
+  * .vrm - the VRM thumbnail (VRM 0.x and 1.0); a model without one is
+    drawn in 3D, head and shoulders, with its textures
   * .xwear and .xavatar - the base colour texture of the clothing,
     hair, face or body material
  .
- Only the small embedded image is read; model data is never parsed.
  Files without a usable image keep the default icon.
