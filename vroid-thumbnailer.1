@@ -1,0 +1,31 @@
+.TH VROID-THUMBNAILER 1 "December 2026" "vroid-thumbnailer 1.0.0" "User Commands"
+.SH NAME
+vroid-thumbnailer \- create thumbnails for VRoid and VRM files
+.SH SYNOPSIS
+.B vroid-thumbnailer
+[\fB\-s\fR \fISIZE\fR] \fIINPUT\fR \fIOUTPUT\fR
+.br
+.B vroid-thumbnailer
+\fB\-x\fR \fIINPUT\fR \fIOUTPUT\fR
+.SH DESCRIPTION
+Writes a PNG thumbnail of a .vroid, .vroidcustomitem, .vrm, .xwear or
+\&.xavatar file. File managers call it through
+/usr/share/thumbnailers/vroid.thumbnailer.
+.PP
+\fIINPUT\fR may be a path or a URI.
+.SH OPTIONS
+.TP
+\fB\-s\fR, \fB\-\-size\fR \fISIZE\fR
+Fit the thumbnail into \fISIZE\fRx\fISIZE\fR pixels (default 256).
+Smaller images are not enlarged.
+.TP
+\fB\-x\fR, \fB\-\-extract\fR
+Write the embedded preview image unchanged (PNG or JPEG).
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Show help.
+.TP
+\fB\-v\fR, \fB\-\-version\fR
+Show the version.
+.SH EXIT STATUS
+0 on success, 1 when the file has no usable preview, 2 on a usage error.
