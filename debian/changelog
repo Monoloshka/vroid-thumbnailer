@@ -1,0 +1,6 @@
+vroid-thumbnailer (1.0.0) unstable; urgency=medium
+
+  * Initial release: thumbnails for .vroid, .vroidcustomitem, .vrm,
+    .xwear and .xavatar files.
+
+ -- vroid-thumbnailer contributors <vroid-thumbnailer@users.noreply.github.com>  Fri, 04 Dec 2026 13:29:17 +0500
