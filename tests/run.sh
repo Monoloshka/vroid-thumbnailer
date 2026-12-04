@@ -35,6 +35,7 @@ if [ -n "$SAMPLES" ]; then
         if [ -s "$TMP/o.png" ] && ! head -c 8 "$TMP/o.png" | od -An -tx1 | grep -q '89 50 4e 47'; then
             echo "FAIL $(basename "$f"): output is not PNG"; fail=1
         fi
+        case $f in *.vrm) expect 0 "$(basename "$f") (3D)" -- "$BIN" -r -s 64 "$f" "$TMP/o.png" ;; esac
     done
 fi
 exit $fail
