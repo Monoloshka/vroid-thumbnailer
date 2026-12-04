@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/bin/vroid-thumbnailer
+Exec=/usr/bin/vroid-thumbnailer -s %s %u %o
+MimeType=application/x-vroid-project;application/x-vroid-custom-item;application/x-vroid-xwear;application/x-vroid-xavatar;model/x-vrm;
