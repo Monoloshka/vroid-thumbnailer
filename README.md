@@ -6,12 +6,17 @@ Linux Mint and other `.deb` systems.
 | Extension | Image shown |
 |---|---|
 | `.vroid`, `.vroidcustomitem` | the thumbnail stored in the file (`thumbnails/thumbnail.*`) |
-| `.vrm` | the VRM meta thumbnail (VRM 0.x and 1.0) |
+| `.vrm` | the VRM meta thumbnail (VRM 0.x and 1.0); without one, the model itself drawn in 3D |
 | `.xwear`, `.xavatar` | the base colour (`_MainTex`) texture of the clothing, hair, face or body material from `XItem.json` |
 
-Only the small embedded image is read, model data is never parsed, so a
-thumbnail takes a few milliseconds even for large files. Files without a
-usable image keep the default icon.
+A stored image is used whenever the file has one; that takes a few
+milliseconds even for large files. Files without a usable image keep the
+default icon.
+
+Most `.vrm` files shared online carry no thumbnail. Those are drawn with a
+small built-in software renderer: head and shoulders, facing the viewer, with
+the base colour textures, cut-out and transparent materials, and a
+transparent background. It needs no GPU and takes 0.1-0.6 s per model.
 
 `.xwear` and `.xavatar` files carry no thumbnail. Normal maps, MatCaps,
 emission and shade maps are never used; with several materials the order is
@@ -59,7 +64,9 @@ sudo make install
 
 ```
 vroid-thumbnailer [-s SIZE] INPUT OUTPUT   # PNG thumbnail, default size 256
-vroid-thumbnailer -x INPUT OUTPUT          # embedded image as is (PNG or JPEG)
+vroid-thumbnailer -r INPUT OUTPUT          # .vrm: draw the model even if it has a thumbnail
+vroid-thumbnailer -f INPUT OUTPUT          # .vrm: draw the whole body
+vroid-thumbnailer -x INPUT OUTPUT          # stored image as is (PNG or JPEG)
 ```
 
 Exit status: 0 on success, 1 when there is no usable image, 2 on a usage error.
@@ -70,5 +77,9 @@ The package registers `application/x-vroid-project`,
 `application/x-vroid-custom-item`, `application/x-vroid-xwear`,
 `application/x-vroid-xavatar` and `model/x-vrm`. `*.vrm` is also used by VRML
 scenes; the `glTF` signature at the start of the file decides between them.
+
+## License
+
+[CC0 1.0](LICENSE): public domain. Use it for anything, no conditions.
 
 Not affiliated with pixiv or VRoid. Files are only read, never changed.

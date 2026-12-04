@@ -8,13 +8,13 @@ PKGS      = gdk-pixbuf-2.0 gio-2.0 zlib
 PKG_CFLAGS := $(shell pkg-config --cflags $(PKGS))
 PKG_LIBS   := $(shell pkg-config --libs $(PKGS))
 
-SRC = src/main.c src/vzip.c src/vglb.c src/vjson.c
+SRC = src/main.c src/json.c src/zip.c src/gltf.c src/render.c
 BIN = vroid-thumbnailer
 
 all: $(BIN)
 
-$(BIN): $(SRC) src/vzip.h src/vjson.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(PKG_CFLAGS) -o $@ $(SRC) $(LDFLAGS) $(PKG_LIBS)
+$(BIN): $(SRC) src/json.h src/source.h src/gltf.h src/render.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(PKG_CFLAGS) -o $@ $(SRC) $(LDFLAGS) $(PKG_LIBS) -lm
 
 check: $(BIN)
 	sh tests/run.sh ./$(BIN)

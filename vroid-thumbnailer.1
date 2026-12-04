@@ -3,7 +3,7 @@
 vroid-thumbnailer \- create thumbnails for VRoid and VRM files
 .SH SYNOPSIS
 .B vroid-thumbnailer
-[\fB\-s\fR \fISIZE\fR] \fIINPUT\fR \fIOUTPUT\fR
+[\fB\-s\fR \fISIZE\fR] [\fB\-r\fR] [\fB\-f\fR] \fIINPUT\fR \fIOUTPUT\fR
 .br
 .B vroid-thumbnailer
 \fB\-x\fR \fIINPUT\fR \fIOUTPUT\fR
@@ -12,6 +12,10 @@ Writes a PNG thumbnail of a .vroid, .vroidcustomitem, .vrm, .xwear or
 \&.xavatar file. File managers call it through
 /usr/share/thumbnailers/vroid.thumbnailer.
 .PP
+A preview image stored in the file is used when there is one. A .vrm model
+without it is drawn in 3D: head and shoulders, facing the viewer, with its
+textures and a transparent background.
+.PP
 \fIINPUT\fR may be a path or a URI.
 .SH OPTIONS
 .TP
@@ -19,8 +23,14 @@ Writes a PNG thumbnail of a .vroid, .vroidcustomitem, .vrm, .xwear or
 Fit the thumbnail into \fISIZE\fRx\fISIZE\fR pixels (default 256).
 Smaller images are not enlarged.
 .TP
+\fB\-r\fR, \fB\-\-render\fR
+For .vrm files, draw the model even if the file has a thumbnail.
+.TP
+\fB\-f\fR, \fB\-\-full\-body\fR
+For .vrm files, draw the whole body instead of head and shoulders.
+.TP
 \fB\-x\fR, \fB\-\-extract\fR
-Write the embedded preview image unchanged (PNG or JPEG).
+Write the preview image stored in the file unchanged (PNG or JPEG).
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Show help.
@@ -28,4 +38,4 @@ Show help.
 \fB\-v\fR, \fB\-\-version\fR
 Show the version.
 .SH EXIT STATUS
-0 on success, 1 when the file has no usable preview, 2 on a usage error.
+0 on success, 1 when no preview could be made, 2 on a usage error.
