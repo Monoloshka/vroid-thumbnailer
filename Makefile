@@ -1,4 +1,4 @@
-VERSION  ?= 1.0.0
+VERSION  ?= 1.0.1
 PREFIX   ?= /usr
 DESTDIR  ?=
 CC       ?= cc
@@ -8,12 +8,12 @@ PKGS      = gdk-pixbuf-2.0 gio-2.0 zlib
 PKG_CFLAGS := $(shell pkg-config --cflags $(PKGS))
 PKG_LIBS   := $(shell pkg-config --libs $(PKGS))
 
-SRC = src/main.c src/json.c src/zip.c src/gltf.c src/render.c
+SRC = src/main.c src/json.c src/zip.c src/gltf.c src/render.c src/image.c
 BIN = vroid-thumbnailer
 
 all: $(BIN)
 
-$(BIN): $(SRC) src/json.h src/source.h src/gltf.h src/render.h
+$(BIN): $(SRC) src/json.h src/source.h src/gltf.h src/render.h src/image.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(PKG_CFLAGS) -o $@ $(SRC) $(LDFLAGS) $(PKG_LIBS) -lm
 
 check: $(BIN)

@@ -7,10 +7,14 @@
 #include <string.h>
 
 #define MAX_DEPTH 64
+/* Every value costs a ~48-byte node, so "[0,0,0,...]" would turn 64 MB of
+   text into 1.5 GB of tree. Real VRM files stay under 100 000 values. */
+#define MAX_VALUES (4L * 1024L * 1024L)
 
 typedef struct {
     const char *s;
     size_t n, i;
+    long values;
 } parser;
 
 static void skip_ws(parser *p) {
@@ -183,7 +187,7 @@ static int parse_number(parser *p, json *v) {
 }
 
 static int parse_value(parser *p, json *v, int depth) {
-    if (depth > MAX_DEPTH) return 0;
+    if (depth > MAX_DEPTH || ++p->values > MAX_VALUES) return 0;
     skip_ws(p);
     if (p->i >= p->n) return 0;
     switch (p->s[p->i]) {
@@ -218,6 +222,7 @@ json *json_parse(const char *text, size_t len) {
     p.s = text;
     p.n = len;
     p.i = 0;
+    p.values = 0;
     if (len >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0) p.i = 3;   /* UTF-8 BOM */
     if (!parse_value(&p, v, 0)) {
         json_free(v);

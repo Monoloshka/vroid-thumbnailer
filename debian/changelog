@@ -1,3 +1,16 @@
+vroid-thumbnailer (1.0.1) unstable; urgency=high
+
+  * Security: a negative glTF byteStride no longer leads to an out-of-bounds
+    heap read.
+  * Only PNG and JPEG images are decoded, and only up to 8192x8192 pixels;
+    other gdk-pixbuf loaders are never reached by file contents.
+  * Limits against files built to exhaust CPU or memory: rasterizer work
+    budget, vertex count, JSON value count, inverse bind matrices read
+    one at a time, accessor sizes checked before reading.
+  * Removed unused source files.
+
+ -- vroid-thumbnailer contributors <vroid-thumbnailer@users.noreply.github.com>  Sun, 06 Dec 2026 10:10:34 +0500
+
 vroid-thumbnailer (1.0.0) unstable; urgency=medium
 
   * Initial release: thumbnails for .vroid, .vroidcustomitem, .vrm,
