@@ -30,7 +30,7 @@ Nemo, Nautilus, Caja, Thunar (with tumbler), PCManFM and others.
 ## Install
 
 ```sh
-sudo apt install ./vroid-thumbnailer_1.0.0_amd64.deb
+sudo apt install ./vroid-thumbnailer_1.0.1_amd64.deb
 ```
 
 If a folder still shows plain icons, clear the thumbnail cache and reopen it:
@@ -70,6 +70,15 @@ vroid-thumbnailer -x INPUT OUTPUT          # stored image as is (PNG or JPEG)
 ```
 
 Exit status: 0 on success, 1 when there is no usable image, 2 on a usage error.
+
+## Untrusted files
+
+File managers run the thumbnailer on every file in a folder they show, so
+everything is read with fixed limits: only PNG and JPEG are decoded (at most
+8192 x 8192 pixels), JSON is capped at 64 MB and 4 Mi values, a model at
+8 Mi vertices and triangles, and the renderer at a fixed amount of
+rasterization work. A file past any limit keeps the default icon. On GNOME
+the thumbnailer additionally runs in the bubblewrap sandbox without network.
 
 ## MIME types
 

@@ -14,6 +14,7 @@
    SPDX-License-Identifier: CC0-1.0 */
 
 #include "gltf.h"
+#include "image.h"
 #include "render.h"
 #include "source.h"
 
@@ -39,26 +40,8 @@ static int stream_read(void *ctx, uint64_t off, void *buf, size_t len) {
     return got == len;
 }
 
-static void on_size_prepared(GdkPixbufLoader *loader, int w, int h, gpointer data) {
-    int size = GPOINTER_TO_INT(data);
-    if (w <= size && h <= size) return;   /* never upscale */
-    if (w >= h)
-        gdk_pixbuf_loader_set_size(loader, size, MAX(1, (int)((double)h * size / w + 0.5)));
-    else
-        gdk_pixbuf_loader_set_size(loader, MAX(1, (int)((double)w * size / h + 0.5)), size);
-}
-
 static GdkPixbuf *decode(const unsigned char *data, size_t len, int size) {
-    GdkPixbufLoader *loader = gdk_pixbuf_loader_new();
-    GdkPixbuf *pix = NULL, *oriented;
-    g_signal_connect(loader, "size-prepared", G_CALLBACK(on_size_prepared), GINT_TO_POINTER(size));
-    if (gdk_pixbuf_loader_write(loader, data, len, NULL) && gdk_pixbuf_loader_close(loader, NULL)) {
-        pix = gdk_pixbuf_loader_get_pixbuf(loader);
-        if (pix) g_object_ref(pix);
-    } else {
-        gdk_pixbuf_loader_close(loader, NULL);
-    }
-    g_object_unref(loader);
+    GdkPixbuf *pix = image_decode(data, len, size), *oriented;
     if (!pix) return NULL;
     oriented = gdk_pixbuf_apply_embedded_orientation(pix);
     g_object_unref(pix);

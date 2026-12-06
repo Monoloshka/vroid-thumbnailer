@@ -63,7 +63,13 @@ static int buffer_view(const gltf *g, long index, uint64_t *off, uint64_t *len, 
     if (boff < 0 || blen <= 0 || (uint64_t)boff + (uint64_t)blen > g->bin_len) return 0;
     *off = g->bin_off + (uint64_t)boff;
     *len = (uint64_t)blen;
-    if (stride) *stride = (uint64_t)json_int(json_get(bv, "byteStride"), 0);
+    if (stride) {
+        /* glTF allows 4..252 (absent: packed). A negative value would wrap to
+           a huge stride and overflow the span computed from it. */
+        long s = json_int(json_get(bv, "byteStride"), 0);
+        if (s < 0 || s > 252) return 0;
+        *stride = (uint64_t)s;
+    }
     return 1;
 }
 
@@ -131,7 +137,13 @@ static double component_value(const unsigned char *p, long ct, int normalized) {
 
 /* Reads the raw bytes of an accessor. *stride is the distance between
    elements, *esize the size of one element. */
-static unsigned char *accessor_bytes(const gltf *g, long index, int *ncomp, long *ctype,
+size_t gltf_accessor_count(const gltf *g, long index) {
+    long n = json_int(json_get(json_at(json_get(g->root, "accessors"), index), "count"), 0);
+    return n > 0 ? (size_t)n : 0;
+}
+
+/* Only the first `max` elements are read; the whole range is still checked. */
+static unsigned char *accessor_bytes(const gltf *g, long index, size_t max, int *ncomp, long *ctype,
                                      int *normalized, size_t *count, size_t *stride) {
     const json *acc = json_at(json_get(g->root, "accessors"), index);
     uint64_t off, len, bstride, aoff, cnt, esize, span;
@@ -152,6 +164,10 @@ static unsigned char *accessor_bytes(const gltf *g, long index, int *ncomp, long
     if (bstride < esize) return NULL;
     span = bstride * (cnt - 1) + esize;
     if (aoff > len || span > len - aoff) return NULL;
+    if (cnt > max) {
+        cnt = max;
+        span = bstride * (cnt - 1) + esize;
+    }
     buf = (unsigned char *)malloc((size_t)span);
     if (!buf) return NULL;
     if (!source_read(g->src, off + aoff, buf, (size_t)span)) { free(buf); return NULL; }
@@ -161,10 +177,16 @@ static unsigned char *accessor_bytes(const gltf *g, long index, int *ncomp, long
 }
 
 float *gltf_floats(const gltf *g, long index, int want, size_t *count) {
+    return gltf_floats_n(g, index, want, MAX_ELEMENTS, count);
+}
+
+float *gltf_floats_n(const gltf *g, long index, int want, size_t max, size_t *count) {
     int ncomp, norm, cs, c;
     long ct;
     size_t n, stride, i;
-    unsigned char *raw = accessor_bytes(g, index, &ncomp, &ct, &norm, &n, &stride);
+    unsigned char *raw;
+    if (!max) return NULL;
+    raw = accessor_bytes(g, index, max, &ncomp, &ct, &norm, &n, &stride);
     float *out;
     if (!raw) return NULL;
     if (ncomp != want) { free(raw); return NULL; }
@@ -184,7 +206,7 @@ uint32_t *gltf_indices(const gltf *g, long index, size_t *count) {
     int ncomp, norm;
     long ct;
     size_t n, stride, i;
-    unsigned char *raw = accessor_bytes(g, index, &ncomp, &ct, &norm, &n, &stride);
+    unsigned char *raw = accessor_bytes(g, index, MAX_ELEMENTS, &ncomp, &ct, &norm, &n, &stride);
     uint32_t *out;
     if (!raw) return NULL;
     if (ncomp != 1 || (ct != 5121 && ct != 5123 && ct != 5125)) { free(raw); return NULL; }

@@ -7,6 +7,7 @@
 
    SPDX-License-Identifier: CC0-1.0 */
 #include "render.h"
+#include "image.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -16,6 +17,12 @@
 #define MAX_DEPTH     256
 #define MAX_TEX_SIZE  1024
 #define MAX_TRIANGLES (8u * 1024u * 1024u)
+#define MAX_VERTICES  (8u * 1024u * 1024u)   /* ~200 MB of vertex data */
+/* Pixels the rasterizer may visit in total (bounding boxes of the drawn
+   triangles). Real models stay far below; past it the file is treated as
+   having no preview, so a few large triangles repeated millions of times
+   cannot keep the thumbnailer busy for hours. */
+#define RASTER_BUDGET (1500ull * 1000ull * 1000ull)
 
 typedef struct { float m[16]; } mat4;   /* column-major, like glTF */
 
@@ -235,28 +242,16 @@ static material *load_materials(const json *root, int *count) {
     return out;
 }
 
-static void on_size_prepared(GdkPixbufLoader *loader, int w, int h, gpointer data) {
-    (void)data;
-    if (w <= MAX_TEX_SIZE && h <= MAX_TEX_SIZE) return;
-    if (w >= h) gdk_pixbuf_loader_set_size(loader, MAX_TEX_SIZE, MAX(1, h * MAX_TEX_SIZE / w));
-    else gdk_pixbuf_loader_set_size(loader, MAX(1, w * MAX_TEX_SIZE / h), MAX_TEX_SIZE);
-}
-
 static GdkPixbuf *decode_texture(const gltf *g, long image) {
     blob b;
-    GdkPixbufLoader *loader;
-    GdkPixbuf *pix = NULL;
+    GdkPixbuf *dec, *pix = NULL;
     if (!gltf_image(g, image, &b)) return NULL;
-    loader = gdk_pixbuf_loader_new();
-    g_signal_connect(loader, "size-prepared", G_CALLBACK(on_size_prepared), NULL);
-    if (gdk_pixbuf_loader_write(loader, b.data, b.len, NULL) && gdk_pixbuf_loader_close(loader, NULL)) {
-        pix = gdk_pixbuf_loader_get_pixbuf(loader);
-        if (pix) pix = gdk_pixbuf_add_alpha(pix, FALSE, 0, 0, 0);   /* own RGBA copy */
-    } else {
-        gdk_pixbuf_loader_close(loader, NULL);
-    }
-    g_object_unref(loader);
+    dec = image_decode(b.data, b.len, MAX_TEX_SIZE);
     free(b.data);
+    if (dec) {
+        pix = gdk_pixbuf_add_alpha(dec, FALSE, 0, 0, 0);   /* own RGBA copy */
+        g_object_unref(dec);
+    }
     if (pix && (gdk_pixbuf_get_n_channels(pix) != 4 || gdk_pixbuf_get_bits_per_sample(pix) != 8)) {
         g_object_unref(pix);
         pix = NULL;
@@ -307,6 +302,7 @@ static void sample(GdkPixbuf *tex, float u, float v, float *rgba) {
 static int soup_reserve(mesh_soup *s, size_t nv, size_t nt) {
     if (s->nv + nv > s->capv) {
         size_t cap = (s->nv + nv) * 2;
+        if (cap > MAX_VERTICES && s->nv + nv <= MAX_VERTICES) cap = MAX_VERTICES;
         vertex *p = (vertex *)realloc(s->v, cap * sizeof(vertex));
         if (!p) return 0;
         s->v = p;
@@ -314,6 +310,7 @@ static int soup_reserve(mesh_soup *s, size_t nv, size_t nt) {
     }
     if (s->nt + nt > s->capt) {
         size_t cap = (s->nt + nt) * 2;
+        if (cap > MAX_TRIANGLES && s->nt + nt <= MAX_TRIANGLES) cap = MAX_TRIANGLES;
         triangle *p = (triangle *)realloc(s->t, cap * sizeof(triangle));
         if (!p) return 0;
         s->t = p;
@@ -331,13 +328,22 @@ static void add_primitive(const gltf *g, const json *prim, const mat4 *model, in
     uint32_t *idx = NULL;
     static const float light_dir[3] = {0.25f, 0.45f, 0.86f};
 
+    long apos = json_int(json_get(attr, "POSITION"), -1), anorm = json_int(json_get(attr, "NORMAL"), -1);
+    long auv = json_int(json_get(attr, "TEXCOORD_0"), -1), aidx = json_int(json_get(prim, "indices"), -1);
+    size_t want;
+
     if (mode != 4 || json_get(json_get(prim, "extensions"), "KHR_draco_mesh_compression")) return;
-    pos = gltf_floats(g, json_int(json_get(attr, "POSITION"), -1), 3, &npos);
+    /* Check the limits from the declared counts before reading anything, so
+       a file cannot make us read large accessors over and over for nothing. */
+    want = gltf_accessor_count(g, apos);
+    if (!want || s->nv + want > MAX_VERTICES) return;
+    if (json_get(prim, "indices") && s->nt + gltf_accessor_count(g, aidx) / 3 > MAX_TRIANGLES) return;
+    pos = gltf_floats(g, apos, 3, &npos);
     if (!pos) return;
-    norm = gltf_floats(g, json_int(json_get(attr, "NORMAL"), -1), 3, &nnorm);
-    uv = gltf_floats(g, json_int(json_get(attr, "TEXCOORD_0"), -1), 2, &nuv);
+    if (gltf_accessor_count(g, anorm) == npos) norm = gltf_floats(g, anorm, 3, &nnorm);
+    if (gltf_accessor_count(g, auv) == npos) uv = gltf_floats(g, auv, 2, &nuv);
     if (json_get(prim, "indices")) {
-        idx = gltf_indices(g, json_int(json_get(prim, "indices"), -1), &nidx);
+        idx = gltf_indices(g, aidx, &nidx);
         if (!idx) goto out;
     } else {
         nidx = npos - npos % 3;
@@ -345,7 +351,9 @@ static void add_primitive(const gltf *g, const json *prim, const mat4 *model, in
     if (nnorm != npos) { free(norm); norm = NULL; }
     if (nuv != npos) { free(uv); uv = NULL; }
     if (mat < 0 || mat >= nmat) mat = nmat;   /* default material */
-    if (s->nt + nidx / 3 > MAX_TRIANGLES || !soup_reserve(s, npos, nidx / 3)) goto out;
+    if (s->nt + nidx / 3 > MAX_TRIANGLES || s->nv + npos > MAX_VERTICES ||
+        !soup_reserve(s, npos, nidx / 3))
+        goto out;
 
     base = s->nv;
     for (k = 0; k < npos; k++) {
@@ -396,7 +404,7 @@ static mat4 skinned_model(const gltf *g, scene_graph *sg, long skin_index, int f
     mat4 jw, inv, r;
     if (joint < 0 || joint >= sg->count) return node_world(sg, fallback_node);
     jw = node_world(sg, (int)joint);
-    ibm = ibm_acc >= 0 ? gltf_floats(g, ibm_acc, 16, &n) : NULL;
+    ibm = ibm_acc >= 0 ? gltf_floats_n(g, ibm_acc, 16, 1, &n) : NULL;   /* joint 0 only */
     if (!ibm || !n) { free(ibm); return jw; }
     memcpy(inv.m, ibm, sizeof(inv.m));
     free(ibm);
@@ -447,6 +455,7 @@ typedef struct {
     int size;
     float *rgba;    /* premultiplied */
     float *depth;
+    uint64_t work;  /* pixels visited so far, see RASTER_BUDGET */
 } target;
 
 static float edge(float ax, float ay, float bx, float by, float px, float py) {
@@ -477,6 +486,8 @@ static void draw_triangle(target *tg, const gltf *g, material *mats, int nmat,
     if (y0 < 0) y0 = 0;
     if (x1 >= tg->size) x1 = tg->size - 1;
     if (y1 >= tg->size) y1 = tg->size - 1;
+    tg->work += (uint64_t)(x1 - x0 + 1) * (uint64_t)(y1 - y0 + 1);
+    if (tg->work > RASTER_BUDGET) return;
 
     /* Toon-like soft light: mostly flat colour, slightly darker away from the light. */
     la = 0.78f + 0.22f * (m->double_sided ? fabsf(va->light) : fmaxf(0, va->light));
@@ -562,7 +573,7 @@ GdkPixbuf *vrm_render(const gltf *g, int size, frame_mode mode) {
     scene_graph sg;
     mesh_soup s;
     material *mats = NULL;
-    target tg = {0, NULL, NULL};
+    target tg = {0, NULL, NULL, 0};
     GdkPixbuf *out = NULL;
     int nmat = 0, face, ss = size <= 256 ? 3 : 2, k;
     float xlo, xhi, ylo, yhi, span, ox, oy, scale, head[3];
@@ -605,7 +616,7 @@ GdkPixbuf *vrm_render(const gltf *g, int size, frame_mode mode) {
     for (t = 0; t < npix; t++) tg.depth[t] = -INFINITY;
     scale = (float)tg.size / span;
 
-    for (t = 0; t < s.nt; t++) {
+    for (t = 0; t < s.nt && tg.work <= RASTER_BUDGET; t++) {
         const triangle *tr = &s.t[t];
         if (mats[tr->material].alpha_mode == ALPHA_BLEND) continue;
         draw_triangle(&tg, g, mats, nmat, &s.v[tr->a], &s.v[tr->b], &s.v[tr->c],
@@ -617,13 +628,14 @@ GdkPixbuf *vrm_render(const gltf *g, int size, frame_mode mode) {
         for (t = 0; t < s.nt; t++)
             if (mats[s.t[t].material].alpha_mode == ALPHA_BLEND) s.t[nb++] = s.t[t];
         qsort(s.t, nb, sizeof(triangle), cmp_depth);
-        for (t = 0; t < nb; t++)
+        for (t = 0; t < nb && tg.work <= RASTER_BUDGET; t++)
             draw_triangle(&tg, g, mats, nmat, &s.v[s.t[t].a], &s.v[s.t[t].b], &s.v[s.t[t].c],
                           s.t[t].material, ox, oy, scale, 1);
     }
 
     for (t = 0; t < npix; t++)
         if (tg.rgba[t * 4 + 3] > 0) break;
+    if (tg.work > RASTER_BUDGET) goto out;   /* see RASTER_BUDGET */
     if (t < npix) out = downsample(&tg, size);
 
 out:

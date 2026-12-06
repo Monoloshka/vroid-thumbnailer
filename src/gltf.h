@@ -26,6 +26,12 @@ int gltf_vrm_thumbnail(const gltf *g, blob *out);
    or NULL if the accessor is missing, sparse-only or has another shape. */
 float *gltf_floats(const gltf *g, long index, int ncomp, size_t *count);
 
+/* The same, but reads at most max elements. */
+float *gltf_floats_n(const gltf *g, long index, int ncomp, size_t max, size_t *count);
+
+/* accessors[index].count without reading any data; 0 if missing. */
+size_t gltf_accessor_count(const gltf *g, long index);
+
 /* Reads an index accessor as uint32. */
 uint32_t *gltf_indices(const gltf *g, long index, size_t *count);
 

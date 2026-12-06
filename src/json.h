@@ -17,8 +17,8 @@ struct json {
     json *items;        /* JSON_ARRAY / JSON_OBJECT: count values */
 };
 
-/* Returns NULL on a syntax error, on nesting deeper than 64 levels or when
-   memory runs out. */
+/* Returns NULL on a syntax error, on nesting deeper than 64 levels, on more
+   than 4 Mi values or when memory runs out. */
 json *json_parse(const char *text, size_t len);
 void json_free(json *v);
 
